@@ -33,8 +33,8 @@
     <properties>
         <java.version>17</java.version>
         <sonar.host.url>http://192.168.33.10:9000</sonar.host.url>
-        <sonar.projectKey>devops</sonar.projectKey>
-        
+        <sonar.projectKey>Devops</sonar.projectKey>
+
     </properties>
     <dependencies>
         <dependency>

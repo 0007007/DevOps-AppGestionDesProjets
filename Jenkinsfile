@@ -11,15 +11,45 @@ pipeline {
 
     stages {
 
-        stage('Checkout Git') {
+        stage('GIT') {
             steps {
-                checkout scm
+                git branch: 'main',
+                    url: 'https://github.com/0007007/DevOps-AppGestionDesProjets.git'
             }
         }
 
-        stage('Build & Test Maven') {
+        stage('Build') {
             steps {
-                sh 'mvn clean test'
+                sh 'mvn clean compile'
+            }
+        }
+
+        stage('Tests') {
+            steps {
+                sh 'mvn test'
+            }
+        }
+
+        stage('SonarQube') {
+            steps {
+                withSonarQubeEnv('SonarQube') {
+                    withCredentials([string(credentialsId: 'sonar-token', variable: 'SONAR_TOKEN')]) {
+                        sh 'mvn org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -Dsonar.token=$SONAR_TOKEN'
+                    }
+                }
+            }
+        }
+
+        stage('Quality Gate') {
+            steps {
+                timeout(time: 5, unit: 'MINUTES') {
+                    waitForQualityGate abortPipeline: true
+                }
+            }
+        }
+
+        stage('Package') {
+            steps {
                 sh 'mvn package -DskipTests'
             }
         }
@@ -60,7 +90,7 @@ pipeline {
                           -e MYSQL_ROOT_PASSWORD=$DB_PASSWORD \
                           -e MYSQL_DATABASE=$DB_NAME \
                           --restart always \
-                          mysql:8
+                          mysql:latest
                     fi
 
                     echo "Waiting for MySQL to be ready..."
@@ -114,8 +144,15 @@ pipeline {
     }
 
     post {
-        always  { sh 'docker logout || true' }
-        success { echo 'CD pipeline finished: SUCCESS' }
-        failure { echo 'CD pipeline FAILED - check Console Output' }
+        success {
+            archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+            echo 'CI/CD pipeline finished: SUCCESS'
+        }
+        failure {
+            echo 'Pipeline FAILED - check Console Output'
+        }
+        always {
+            sh 'docker logout || true'
+        }
     }
 }
